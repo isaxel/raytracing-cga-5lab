@@ -3,9 +3,12 @@
 \usepackage{polyglossia}
 \setdefaultlanguage{russian}
 \setotherlanguage{english}
-\setmainfont{Liberation Serif}
-\setsansfont{Liberation Sans}
-\setmonofont{DejaVu Sans Mono}
+\IfFontExistsTF{Liberation Serif}{\setmainfont{Liberation Serif}}{\setmainfont{Times New Roman}}
+\IfFontExistsTF{Liberation Sans}{\setsansfont{Liberation Sans}}{\setsansfont{Arial}}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont{DejaVu Sans Mono}}{
+  \setmonofont{Menlo}
+  \newfontfamily\cyrillicfonttt{Menlo}
+}
 \usepackage[left=2.5cm,right=2cm,top=2cm,bottom=2cm]{geometry}
 \usepackage{amsmath,amssymb,graphicx,booktabs,array,float}
 \usepackage{microtype}
@@ -83,7 +86,7 @@
 Высота & --- & $1{,}35$ & $1{,}9$\\
 Число треугольников & 2 & 12 & 6\\
 $k_d$, RGB & $(0{,}48;0{,}50;0{,}52)$ & $(0{,}12;0{,}38;0{,}70)$ & $(0{,}72;0{,}18;0{,}11)$\\
-$k_s$, RGB & $(0{,}03;0{,}03;0{,}03)$ & $(0{,}35;0{,}35;0{,}35)$ & $(0{,}12;0{,}12;0{,}12)$\\
+$k_s$, RGB & $(0{,}03;0{,}03;0{,}03)$ & $(0{,}30;0{,}30;0{,}30)$ & $(0{,}12;0{,}12;0{,}12)$\\
 Показатель Фонга $q$ & 24 & 45 & 18\\
 \bottomrule
 \end{tabular}
@@ -165,22 +168,21 @@ a_j=\frac{T_j-S_j}{\|T_j-S_j\|},
 \begin{equation}
 c_{e,j}=\max\left(0,\;a_j\cdot\frac{P-S_j}{r_j}\right).
 \end{equation}
-От точки $P+10\varepsilon N$ к источнику строится теневой луч. Если он пересекает любую грань на расстоянии меньше $r_j-10\varepsilon$, переменная видимости $V_j=0$; иначе $V_j=1$. Смещение вдоль нормали предотвращает ложное пересечение с исходной гранью. Освещенность точки от источника:
+При $N\cdot L_j>0$ и $c_{e,j}>0$ от точки $P+10\varepsilon N$ к источнику строится теневой луч. Смещение вдоль нормали предотвращает ложное пересечение с исходной гранью. Если путь до источника свободен, $V_j=1$. При затенении или невыполнении условий выше $V_j=0$. Вклад источника до учета свойств поверхности равен
 \begin{equation}
-E_j=V_j\,\frac{I_jc_{e,j}}{r_j^2}\max(0,N\cdot L_j).
+L_{i,j}=V_j\,\frac{I_jc_{e,j}}{r_j^2}.
 \end{equation}
 Все операции над $I_j$ и результатом выполняются отдельно для каналов RGB.
 
 \subsection{Модели Ламберта и Фонга}
-Ламбертовская часть BRDF имеет вид $k_d/\pi$. Для глянцевой компоненты используется нормированная форма модели Фонга:
+В эмпирической модели Фонга косинус угла падения $\mu_j$ входит только в диффузную составляющую. Для расчета блика определяют направление зеркального отражения $R_j$ и направление к камере $V$.
 \begin{equation}
-R_j=2\max(0,N\cdot L_j)N-L_j,\qquad
-f_j=\frac{k_d}{\pi}
-  +k_s\frac{q+2}{2\pi}\max(0,R_j\cdot V)^q,
+\mu_j=\max(0,N\cdot L_j),\qquad R_j=2\mu_j N-L_j,\qquad V=-D.
 \end{equation}
-где $V=-D$ направлен от поверхности к камере. Линейное RGB точки получается суммированием вкладов двух источников:
+Линейный цвет точки получают суммированием вкладов двух источников
 \begin{equation}
-C_{\mathrm{lin}}(P,V)=\sum_{j=1}^{2} E_j f_j .
+C_{\mathrm{lin}}(P,V)=\sum_{j=1}^{2} L_{i,j}
+\left[k_d\mu_j+k_s\max(0,R_j\cdot V)^q\right].
 \end{equation}
 Для текущего значения \texttt{max\_bounces=1} это полный расчет пикселя: случайное направление из полусферы и следующий шаг пути не выполняются. Таким образом, наблюдаемая картинка определяется локальным светом, отражением по Фонгу и геометрическими тенями.
 
@@ -191,7 +193,7 @@ C_{\mathrm{lin}}(P,V)=\sum_{j=1}^{2} E_j f_j .
 \end{equation}
 В выбранном режиме делитель равен максимальному значению среди всех каналов итогового линейного изображения:
 \begin{equation}
-M=\max_{i,j,c}\overline C_{i,j,c}=0{,}970142.
+M=\max_{i,j,c}\overline C_{i,j,c}=2{,}483832.
 \end{equation}
 Затем каждый канал преобразуется в мониторное значение:
 \begin{equation}
