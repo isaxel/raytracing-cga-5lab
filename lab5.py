@@ -151,9 +151,12 @@ def render(config, shadows=True):
                 visible[idx] = blockers < 0
             reflected = 2 * nl[:, None] * n - l
             spec = np.maximum(np.einsum("ij,ij->i", reflected, view), 0) ** power
-            brdf = kd / np.pi + ks * ((power + 2) / (2 * np.pi) * spec)[:, None]
+            # L_o = L_i (k_d cos α + k_s max(0, R·V)^q)
+            diffuse = kd * nl[:, None]
+            glossy = ks * spec[:, None]
             intensity = np.array(light["intensity"], dtype=float)
-            direct += (visible * emission * nl / r2)[:, None] * intensity * brdf
+            incoming = (visible * emission / r2)[:, None] * intensity
+            direct += incoming * (diffuse + glossy)
 
         rgb[rays[mask]] += throughput[mask] * direct
         if bounce + 1 == config.get("max_bounces", 2):
