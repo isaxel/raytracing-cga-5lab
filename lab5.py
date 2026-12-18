@@ -79,7 +79,7 @@ def trace(origins, directions, faces, max_distance=np.inf):
     return hit, best
 
 
-def render(config, shadows=True, mirrors=True):
+def render(config, shadows=True):
     faces, normals, material_ids = make_scene(config)
     final_width, final_height = config["resolution"]
     aa = config.get("antialiasing", 1)
@@ -95,22 +95,12 @@ def render(config, shadows=True, mirrors=True):
     directions = unit(forward + scale * (xx[..., None] * right + yy[..., None] * up))
     directions = directions.reshape(-1, 3)
     origins = np.broadcast_to(eye, directions.shape)
-    rays = np.arange(len(directions))
-    throughput = np.ones_like(directions)
-    rgb = np.zeros_like(directions)
-    background = np.array(config["background"], dtype=float)
-    primary_hits = None
-    max_reflections = config.get("max_reflections", 0) if mirrors else 0
-
-    for depth in range(max_reflections + 1):
-        hit, distance = trace(origins, directions, faces)
-        if depth == 0:
-            primary_hits = hit.reshape(height, width)
-        missed = hit < 0
-        rgb[rays[missed]] += throughput[missed] * background
-        mask = ~missed
-        if not np.any(mask):
-            break
+    hit, distance = trace(origins, directions, faces)
+    primary_hits = hit.reshape(height, width)
+    rgb = np.broadcast_to(np.array(config["background"], dtype=float),
+                          directions.shape).copy()
+    mask = hit >= 0
+    if np.any(mask):
         p = origins[mask] + distance[mask, None] * directions[mask]
         n = normals[hit[mask]]
         view = -directions[mask]
@@ -137,25 +127,13 @@ def render(config, shadows=True, mirrors=True):
                 visible[idx] = blockers < 0
             reflected = 2 * nl[:, None] * n - l
             spec = np.maximum(np.einsum("ij,ij->i", reflected, view), 0) ** power
-            brdf = kd / np.pi + ks * ((power + 2) / (2 * np.pi) * spec)[:, None]
+            diffuse = kd * nl[:, None]
+            glossy = ks * spec[:, None]
             intensity = np.array(light["intensity"], dtype=float)
-            direct += (visible * emission * nl / r2)[:, None] * intensity * brdf
+            incoming = (visible * emission / r2)[:, None] * intensity
+            direct += incoming * (diffuse + glossy)
 
-        rgb[rays[mask]] += throughput[mask] * direct
-        if depth == max_reflections:
-            break
-        mirror = np.array([m.get("mirror", [0., 0., 0.]) for m in mats])
-        reflected = directions[mask] - 2 * np.einsum(
-            "ij,ij->i", directions[mask], n)[:, None] * n
-        active = np.any(mirror > 0, axis=1)
-        if not np.any(active):
-            break
-        side = np.where(np.einsum("ij,ij->i", directions[mask][active],
-                                   n[active]) < 0, 1., -1.)
-        origins = p[active] + (10 * EPS * side)[:, None] * n[active]
-        directions = reflected[active]
-        throughput = throughput[mask][active] * mirror[active]
-        rays = rays[mask][active]
+        rgb[mask] = direct
 
     # Усреднение подпикселей в линейном RGB, нормировка и гамма-коррекция.
     rgb = rgb.reshape(final_height, aa, final_width, aa, 3).mean(axis=(1, 3))
@@ -187,14 +165,12 @@ def main():
     parser.add_argument("--config", default=str(Path(__file__).with_name("scene.json")))
     parser.add_argument("--output", default="result.png")
     parser.add_argument("--no-shadows", action="store_true")
-    parser.add_argument("--no-mirrors", action="store_true")
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
 
     print("antialiasing =", config.get("antialiasing", 1))
 
-    image, linear, hit, normalizer = render(
-        config, shadows=not args.no_shadows, mirrors=not args.no_mirrors)
+    image, linear, hit, normalizer = render(config, shadows=not args.no_shadows)
     image.save(args.output)
     print(f"Треугольников: {len(make_scene(config)[0])}; пикселей: {image.width}x{image.height}")
     print(f"Лучей с пересечением: {np.count_nonzero(hit >= 0)} из {hit.size}")
