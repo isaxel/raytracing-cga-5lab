@@ -1,8 +1,5 @@
 {
-  "resolution": [
-    500,
-    500
-  ],
+  "resolution": [500, 500],
   "antialiasing": 2,
   "gamma": 2.2,
   "normalization": {
@@ -11,126 +8,58 @@
     "value": 1.0
   },
   "camera": {
-    "eye": [
-      4.0,
-      -6.0,
-      4.0
-    ],
-    "target": [
-      0.0,
-      0.0,
-      0.65
-    ],
+    "eye": [4.0, -6.0, 4.0],
+    "target": [0.0, 0.0, 0.65],
     "fov_degrees": 49
   },
-  "background": [
-    0.012,
-    0.018,
-    0.035
-  ],
+  "background": [0.012, 0.018, 0.035],
   "lights": [
     {
-      "position": [
-        -3.0,
-        -4.0,
-        6.0
-      ],
-      "target": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "intensity": [
-        145.0,
-        125.0,
-        105.0
-      ]
+      "position": [-3.0, -4.0, 6.0],
+      "target": [0.0, 0.0, 0.0],
+      "intensity": [145.0, 125.0, 105.0]
     },
     {
-      "position": [
-        3.0,
-        1.0,
-        5.0
-      ],
-      "target": [
-        0.0,
-        0.0,
-        0.0
-      ],
-      "intensity": [
-        18.0,
-        34.0,
-        65.0
-      ]
+      "position": [3.0, 1.0, 5.0],
+      "target": [0.0, 0.0, 0.0],
+      "intensity": [18.0, 34.0, 65.0]
     }
   ],
   "objects": [
     {
       "type": "floor",
-      "position": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "position": [0.0, 0.0, 0.0],
       "size": 7.0,
       "material": {
-        "diffuse": [
-          0.48,
-          0.5,
-          0.52
-        ],
-        "specular": [
-          0.03,
-          0.03,
-          0.03
-        ],
-        "shininess": 24
+        "diffuse": [0.25, 0.26, 0.27],
+        "specular": [0.02, 0.02, 0.02],
+        "shininess": 24,
+        "mirror": [0.55, 0.55, 0.55]
       }
     },
     {
       "type": "cube",
-      "position": [
-        -0.95,
-        0.1,
-        0.0
-      ],
+      "position": [-0.95, 0.1, 0.0],
       "size": 1.35,
       "material": {
-        "diffuse": [
-          0.12,
-          0.38,
-          0.7
-        ],
-        "specular": [
-          0.30,
-          0.30,
-          0.30
-        ],
-        "shininess": 45
+        "diffuse": [0.05, 0.11, 0.18],
+        "specular": [0.05, 0.05, 0.05],
+        "shininess": 45,
+        "mirror": [0.16, 0.42, 0.70]
       }
     },
     {
       "type": "pyramid",
-      "position": [
-        0.95,
-        0.5,
-        0.0
-      ],
+      "position": [0.95, 0.5, 0.0],
       "size": 1.65,
       "height": 1.9,
       "material": {
-        "diffuse": [
-          0.72,
-          0.18,
-          0.11
-        ],
-        "specular": [
-          0.12,
-          0.12,
-          0.12
-        ],
-        "shininess": 18
+        "diffuse": [0.72, 0.18, 0.11],
+        "specular": [0.12, 0.12, 0.12],
+        "shininess": 18,
+        "mirror": [0.0, 0.0, 0.0]
       }
     }
-  ]
+  ],
+  "max_reflections": 2
 }
