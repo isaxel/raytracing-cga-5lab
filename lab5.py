@@ -79,20 +79,6 @@ def trace(origins, directions, faces, max_distance=np.inf):
     return hit, best
 
 
-def cosine_bounce(normals, rng):
-    """Случайные направления над поверхностью с распределением cos(theta)/pi."""
-    u, v = rng.random((2, len(normals)))
-    radius = np.sqrt(u)
-    angle = 2 * np.pi * v
-    helper = np.tile([0., 0., 1.], (len(normals), 1))
-    helper[np.abs(normals[:, 2]) > .9] = [1., 0., 0.]
-    tangent = unit(np.cross(helper, normals))
-    bitangent = np.cross(normals, tangent)
-    return (tangent * (radius * np.cos(angle))[:, None]
-            + bitangent * (radius * np.sin(angle))[:, None]
-            + normals * np.sqrt(1 - u)[:, None])
-
-
 def render(config, shadows=True):
     faces, normals, material_ids = make_scene(config)
     final_width, final_height = config["resolution"]
@@ -109,22 +95,12 @@ def render(config, shadows=True):
     directions = unit(forward + scale * (xx[..., None] * right + yy[..., None] * up))
     directions = directions.reshape(-1, 3)
     origins = np.broadcast_to(eye, directions.shape)
-    rays = np.arange(len(directions))
-    throughput = np.ones((len(directions), 3))
-    rgb = np.zeros_like(throughput)
-    background = np.array(config["background"], dtype=float)
-    rng = np.random.default_rng(config.get("seed", 7))
-    primary_hits = None
-
-    for bounce in range(config.get("max_bounces", 2)):
-        hit, distance = trace(origins, directions, faces)
-        if bounce == 0:
-            primary_hits = hit.reshape(height, width)
-        missed = hit < 0
-        rgb[rays[missed]] += throughput[missed] * background
-        mask = ~missed
-        if not np.any(mask):
-            break
+    hit, distance = trace(origins, directions, faces)
+    primary_hits = hit.reshape(height, width)
+    rgb = np.broadcast_to(np.array(config["background"], dtype=float),
+                          directions.shape).copy()
+    mask = hit >= 0
+    if np.any(mask):
         p = origins[mask] + distance[mask, None] * directions[mask]
         n = normals[hit[mask]]
         view = -directions[mask]
@@ -151,21 +127,11 @@ def render(config, shadows=True):
                 visible[idx] = blockers < 0
             reflected = 2 * nl[:, None] * n - l
             spec = np.maximum(np.einsum("ij,ij->i", reflected, view), 0) ** power
-            # L_o = L_i (k_d cos α + k_s max(0, R·V)^q)
-            diffuse = kd * nl[:, None]
-            glossy = ks * spec[:, None]
+            brdf = kd / np.pi + ks * ((power + 2) / (2 * np.pi) * spec)[:, None]
             intensity = np.array(light["intensity"], dtype=float)
-            incoming = (visible * emission / r2)[:, None] * intensity
-            direct += incoming * (diffuse + glossy)
+            direct += (visible * emission * nl / r2)[:, None] * intensity * brdf
 
-        rgb[rays[mask]] += throughput[mask] * direct
-        if bounce + 1 == config.get("max_bounces", 2):
-            break
-        # При PDF = cos(theta)/pi множитель Ламберта сокращается до kd.
-        throughput = throughput[mask] * kd
-        rays = rays[mask]
-        origins = p + EPS * 10 * n
-        directions = cosine_bounce(n, rng)
+        rgb[mask] = direct
 
     # Усреднение подпикселей в линейном RGB, нормировка и гамма-коррекция.
     rgb = rgb.reshape(final_height, aa, final_width, aa, 3).mean(axis=(1, 3))
@@ -200,7 +166,7 @@ def main():
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
 
-    print("max_bounces =", config.get("max_bounces", 2), "aa =", config.get("antialiasing"))
+    print("antialiasing =", config.get("antialiasing", 1))
 
     image, linear, hit, normalizer = render(config, shadows=not args.no_shadows)
     image.save(args.output)
